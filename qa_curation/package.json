@@ -1,0 +1,25 @@
+{
+  "name": "qa-curation",
+  "version": "1.0.0",
+  "description": "NCERT MCQ Questions and Answers Scraper",
+  "main": "scripts/scrape_questions.js",
+  "scripts": {
+    "scrape": "node scripts/scrape_questions.js",
+    "scrape-class": "node scripts/scrape_class.js",
+    "test": "node scripts/test_scraper.js"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "fs-extra": "^11.1.1"
+  },
+  "keywords": [
+    "ncert",
+    "mcq",
+    "questions",
+    "scraping",
+    "education"
+  ],
+  "author": "Tutoring App Team",
+  "license": "MIT"
+}

@@ -1,0 +1,639 @@
+# Tutoring App - Architecture & Development Rules
+
+## Project Overview
+This is a 1-v-1 online tutoring platform with the following stack:
+- **Backend**: Node.js + Fastify + Prisma + PostgreSQL (Supabase)
+- **Frontend**: Flutter (Dart) + Provider state management
+- **Database**: PostgreSQL with Prisma ORM
+
+## Architecture Pattern
+
+### Backend Architecture (Layered)
+```
+Route → Controller → Service → Prisma → Database
+```
+
+**Key Principles:**
+1. **Routes**: Fastify route definitions with JSON schema validation, preHandlers for auth
+2. **Controllers**: Handle request/response, validation (Zod), error handling, call services
+3. **Services**: Business logic, data transformation, Prisma queries
+4. **Models**: Optional Prisma model wrappers (most code uses PrismaClient directly)
+5. **Middleware**: Authentication, role-based access control
+
+### Frontend Architecture
+```
+Screen/UI → Provider (State) → ApiService → Backend API
+```
+
+**Key Principles:**
+1. **Screens**: Flutter widgets for presentation layer
+2. **Providers**: ChangeNotifier-based state management
+3. **ApiService**: Centralized HTTP client with platform detection
+4. **Shared widgets**: Reusable UI components
+
+## File Structure
+
+### Backend
+```
+backend/src/
+├── modules/
+│   ├── tutor/
+│   │   ├── routes/         # Fastify route definitions (*Routes.js)
+│   │   ├── controllers/    # Request handlers (*Controller.js)
+│   │   ├── services/       # Business logic (*Service.js)
+│   │   ├── models/         # Prisma wrappers (*Prisma.js) - optional
+│   │   └── middleware/     # Role-specific middleware
+│   └── student/
+├── routes/                 # Global routes (auth, questions, assessments)
+├── middleware/             # Auth middleware (auth-fastify.js)
+├── services/               # Global services (QuestionService, AssessmentService)
+├── models/                 # Global models (UserPrisma.js)
+└── config/                 # Configuration files
+```
+
+### Frontend
+```
+frontend/lib/
+├── features/
+│   ├── auth/presentation/screens/
+│   ├── tutor/presentation/screens/
+│   └── student/presentation/screens/
+├── shared/
+│   ├── services/api_service.dart
+│   ├── providers/
+│   └── widgets/
+└── core/constants/
+```
+
+## Backend Development Rules
+
+### 1. Creating a New Feature Module
+
+**Step 1: Update Database Schema**
+- Add tables to `prisma/schema.prisma`
+- Run `npx prisma migrate dev` or `npx prisma db push`
+- Keep SQL schema in `database/schema.sql` for reference
+
+**Step 2: Create Service Class**
+```javascript
+// modules/{feature}/services/{Feature}Service.js
+const { prisma } = require('../../../config/prisma');
+
+class FeatureService {
+  async methodName(params) {
+    try {
+      // Business logic here
+      // Use prisma directly or via models
+      const result = await prisma.table.findMany({
+        where: { /* conditions */ },
+        include: { /* relations */ }
+      });
+      
+      return result;
+    } catch (error) {
+      console.error('Error in methodName:', error);
+      throw error;
+    }
+  }
+}
+
+module.exports = FeatureService;
+```
+
+**Step 3: Create Controller**
+```javascript
+// modules/{feature}/controllers/{feature}Controller.js
+const FeatureService = require('../services/FeatureService');
+const featureService = new FeatureService();
+
+const methodName = async (request, reply) => {
+  try {
+    // Extract params from request
+    const { param1, param2 } = request.body; // or request.params, request.query
+    
+    // Call service
+    const result = await featureService.methodName({ param1, param2 });
+    
+    // Return standardized response
+    reply.send({
+      success: true,
+      data: result,
+      message: 'Success message'
+    });
+  } catch (error) {
+    console.error('MethodName error:', error);
+    reply.status(500).send({
+      success: false,
+      message: 'Error message',
+      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+    });
+  }
+};
+
+module.exports = { methodName };
+```
+
+**Step 4: Create Routes**
+```javascript
+// modules/{feature}/routes/{feature}Routes.js
+const featureController = require('../controllers/featureController');
+const { authenticate } = require('../../../middleware/auth-fastify');
+
+async function featureRoutes(fastify, options) {
+  // Public route
+  fastify.get('/public', featureController.getPublic);
+  
+  // Authenticated route
+  fastify.post('/protected', {
+    preHandler: [authenticate],
+    schema: {
+      body: {
+        type: 'object',
+        required: ['field1'],
+        properties: {
+          field1: { type: 'string', minLength: 1 }
+        }
+      }
+    }
+  }, featureController.createProtected);
+}
+
+module.exports = featureRoutes;
+```
+
+**Step 5: Register Routes**
+Add to `src/app-fastify.js`:
+```javascript
+const featureRoutes = require('./modules/{feature}/routes/{feature}Routes');
+await fastify.register(featureRoutes, { prefix: '/api/{feature}' });
+```
+
+### 2. Response Format Standards
+
+**Success Response:**
+```javascript
+{
+  success: true,
+  message: "Optional success message",
+  data: { /* response data */ }
+}
+```
+
+**Error Response:**
+```javascript
+{
+  success: false,
+  message: "Error message",
+  error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+  errors: [ /* validation errors array */ ]
+}
+```
+
+**Status Codes:**
+- 200: Success (GET, PUT, PATCH)
+- 201: Created (POST)
+- 400: Bad Request (validation errors)
+- 401: Unauthorized (auth required)
+- 403: Forbidden (insufficient permissions)
+- 404: Not Found
+- 500: Internal Server Error
+
+### 3. Authentication Pattern
+
+**JWT Token:**
+- Stored in `Authorization: Bearer <token>` header
+- Generated via `generateToken(userId, userType)` from `middleware/auth-fastify.js`
+- Verified via `authenticate` middleware
+
+**Request User Object:**
+After authentication, `request.user` contains:
+```javascript
+{
+  id: "user-uuid",
+  email: "user@example.com",
+  role: "tutor" | "student" | "guardian" | "admin",
+  tutorId: "tutor-uuid" | null,  // If role is tutor
+  studentId: "student-uuid" | null  // If role is student
+}
+```
+
+**Usage in Controllers:**
+```javascript
+const userId = request.user.id;
+const tutorId = request.user.tutorId; // Access role-specific ID
+```
+
+### 4. Validation Patterns
+
+**Route Schema Validation (Fastify):**
+```javascript
+fastify.post('/endpoint', {
+  schema: {
+    body: {
+      type: 'object',
+      required: ['field1', 'field2'],
+      properties: {
+        field1: { type: 'string', minLength: 1, maxLength: 100 },
+        field2: { type: 'number', minimum: 0, maximum: 100 }
+      }
+    },
+    params: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' }
+      }
+    },
+    querystring: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 }
+      }
+    }
+  }
+}, controller.method);
+```
+
+**Zod Validation (In Controllers):**
+```javascript
+const { z } = require('zod');
+
+const schema = z.object({
+  field1: z.string().min(1).max(100),
+  field2: z.number().min(0).max(100)
+});
+
+try {
+  const validatedData = schema.parse(request.body);
+} catch (error) {
+  if (error instanceof z.ZodError) {
+    return reply.status(400).send({
+      success: false,
+      message: 'Validation failed',
+      errors: error.errors
+    });
+  }
+}
+```
+
+### 5. Database Query Patterns
+
+**Use PrismaClient directly:**
+```javascript
+const { prisma } = require('../../../config/prisma');
+
+// Single record
+const user = await prisma.user.findUnique({
+  where: { id: userId }
+});
+
+// Multiple records with filtering
+const classes = await prisma.class.findMany({
+  where: {
+    tutorId: tutorId,
+    status: 'scheduled'
+  },
+  include: {
+    student: {
+      include: { user: true }
+    }
+  },
+  orderBy: { scheduledAt: 'desc' },
+  take: 20,
+  skip: offset
+});
+
+// Transactions
+await prisma.$transaction(async (tx) => {
+  const user = await tx.user.create({ data: userData });
+  const tutor = await tx.tutor.create({ data: { ...tutorData, userId: user.id } });
+  return { user, tutor };
+});
+
+// Aggregations
+const stats = await prisma.class.aggregate({
+  where: { tutorId },
+  _count: true,
+  _sum: { amount: true }
+});
+```
+
+### 6. Error Handling
+
+**Always wrap in try-catch:**
+```javascript
+try {
+  // Operation
+} catch (error) {
+  console.error('Operation error:', error);
+  reply.status(500).send({
+    success: false,
+    message: 'User-friendly error message',
+    error: process.env.NODE_ENV === 'development' ? error.message : undefined
+  });
+}
+```
+
+**Service Layer Errors:**
+- Services should throw errors or return `{ success: false, message: "..." }`
+- Controllers catch and format for HTTP response
+
+## Frontend Development Rules
+
+### 1. Creating a New Feature
+
+**Step 1: Create Screen**
+```dart
+// features/{feature}/presentation/screens/{feature}_screen.dart
+class FeatureScreen extends StatefulWidget {
+  @override
+  _FeatureScreenState createState() => _FeatureScreenState();
+}
+
+class _FeatureScreenState extends State<FeatureScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Feature')),
+      body: // UI content
+    );
+  }
+}
+```
+
+**Step 2: Create Provider (if state needed)**
+```dart
+// shared/providers/{feature}_provider.dart
+class FeatureProvider extends ChangeNotifier {
+  final ApiService _apiService;
+  bool _isLoading = false;
+  List<Data> _data = [];
+  
+  bool get isLoading => _isLoading;
+  List<Data> get data => _data;
+  
+  Future<void> loadData(String token) async {
+    _isLoading = true;
+    notifyListeners();
+    
+    final result = await _apiService.get('/feature', token: token);
+    
+    if (result['success']) {
+      _data = result['data'];
+    }
+    
+    _isLoading = false;
+    notifyListeners();
+  }
+}
+```
+
+**Step 3: Add API Methods**
+```dart
+// In shared/services/api_service.dart
+Future<Map<String, dynamic>> getFeatureData(String token) async {
+  return await get('/feature', token: token);
+}
+
+Future<Map<String, dynamic>> createFeature(String token, Map<String, dynamic> data) async {
+  return await put('/feature', body: data, token: token);
+}
+```
+
+### 2. API Service Pattern
+
+**Base URL Detection:**
+- Web: `http://localhost:3000/api`
+- Android Emulator: `http://10.0.2.2:3000/api`
+- iOS Simulator: `http://localhost:3000/api`
+
+**Response Handling:**
+```dart
+final result = await apiService.get('/endpoint', token: token);
+
+if (result['success']) {
+  // Handle success
+  final data = result['data'];
+} else {
+  // Handle error
+  final message = result['message'];
+  ApiService().showToast(message, isError: true);
+}
+```
+
+### 3. State Management
+
+**Use Provider:**
+```dart
+// In main.dart
+MultiProvider(
+  providers: [
+    ChangeNotifierProvider(create: (_) => FeatureProvider()),
+  ],
+  child: MaterialApp(...)
+)
+
+// In screen
+Consumer<FeatureProvider>(
+  builder: (context, provider, child) {
+    if (provider.isLoading) {
+      return CircularProgressIndicator();
+    }
+    return ListView(...);
+  },
+)
+```
+
+### 4. Navigation Patterns
+
+```dart
+// Navigate to new screen
+Navigator.push(
+  context,
+  MaterialPageRoute(builder: (context) => NewScreen()),
+);
+
+// Navigate and replace
+Navigator.pushReplacement(
+  context,
+  MaterialPageRoute(builder: (context) => NewScreen()),
+);
+
+// Navigate back
+Navigator.pop(context);
+```
+
+## Database Rules
+
+### 1. Schema Updates
+
+**Always:**
+- Update `prisma/schema.prisma` first
+- Run migrations: `npx prisma migrate dev --name descriptive_name`
+- Or push directly: `npx prisma db push` (for dev)
+- Regenerate client: `npx prisma generate`
+- Keep `database/schema.sql` updated for reference
+
+### 2. Naming Conventions
+
+**Tables:** `snake_case` plural (e.g., `tutor_assessments`)
+**Columns:** `snake_case` (e.g., `tutor_id`, `created_at`)
+**Prisma Models:** `PascalCase` singular (e.g., `TutorAssessment`)
+**Prisma Fields:** `camelCase` (e.g., `tutorId`, `createdAt`)
+
+### 3. Common Fields
+
+**All tables should have:**
+- `id`: UUID primary key (default: `gen_random_uuid()` or Prisma equivalent)
+- `created_at`: Timestamp (default: `CURRENT_TIMESTAMP`)
+- `updated_at`: Timestamp (auto-update via trigger in SQL, `@updatedAt` in Prisma)
+
+**Soft Deletes:**
+- Use `is_active` boolean flag instead of hard deletes where appropriate
+- Use `deleted_at` timestamp if soft delete history is needed
+
+## Testing Patterns
+
+**Backend Tests:**
+- Place in `backend/tests/`
+- Use Jest for unit/integration tests
+- Use Supertest for API endpoint testing
+
+**Frontend Tests:**
+- Place in `frontend/test/`
+- Use Flutter test framework
+
+## Code Style
+
+### Backend (JavaScript)
+- Use `async/await` (avoid callbacks/promises)
+- Use `const` for constants, `let` for variables
+- Use arrow functions for callbacks
+- Use template literals for strings
+- 2-space indentation
+
+### Frontend (Dart)
+- Follow Dart style guide: https://dart.dev/guides/language/effective-dart/style
+- Use `const` constructors where possible
+- Use meaningful variable names
+- Extract widgets to avoid deep nesting
+
+## Code Quality Principles
+
+### DRY (Don't Repeat Yourself)
+**Always follow the DRY principle when implementing the project to reduce code redundancy.**
+
+**Guidelines:**
+- **Extract common logic into reusable functions/methods** - If you find yourself writing similar code in multiple places, create a shared function
+- **Use shared services/utilities** - Place common business logic in service classes or utility modules
+- **Create reusable components/widgets** - In frontend, extract repeated UI patterns into shared widgets
+- **Centralize configuration** - Store constants, API endpoints, and configuration in dedicated files
+- **Avoid code duplication** - Before writing new code, check if similar functionality already exists
+- **Refactor duplicated code** - If you find duplicate code, refactor it into a shared location immediately
+
+**Examples:**
+- Backend: Create shared helper functions for common Prisma queries, response formatting, or validation
+- Frontend: Create reusable widgets for common UI patterns (cards, buttons, input fields)
+- Both: Use shared constants for API endpoints, error messages, and configuration values
+
+## Common Patterns to Follow
+
+1. **Always follow DRY principle** - Extract reusable code, avoid duplication, refactor when needed
+2. **Always validate input** - Route schema or Zod validation
+3. **Always handle errors** - Try-catch blocks, proper error responses
+4. **Always check authentication** - Use `authenticate` middleware for protected routes
+5. **Always return standardized responses** - `{ success, message, data }` format
+6. **Always use transactions** - For multiple related database operations
+7. **Always log errors** - `console.error()` in backend
+8. **Always test endpoints** - After creating new features
+9. **Always document complex logic** - JSDoc comments for functions
+10. **Always restart Flutter frontend** - After making any frontend code changes (hot reload is not reliable for all changes)
+11. **Always verify servers started successfully** - Wait for startup completion, verify health endpoints, check for errors before proceeding
+
+## Files to Reference
+
+- **Backend Entry**: `backend/src/server-fastify.js`
+- **App Setup**: `backend/src/app-fastify.js`
+- **Prisma Schema**: `backend/prisma/schema.prisma`
+- **SQL Schema**: `tutoring-app/database/schema.sql`
+- **Frontend Entry**: `frontend/lib/main.dart`
+- **API Service**: `frontend/lib/shared/services/api_service.dart`
+
+## Quick Command Reference
+
+```bash
+# Backend
+cd tutoring-app/backend
+npm run dev              # Start dev server (auto-restarts on code changes)
+
+# Frontend
+cd tutoring-app/frontend
+flutter run -d <device-id>  # Run app on specific device (MUST restart after code changes)
+flutter devices          # List available devices
+flutter emulators        # List available emulators
+flutter emulators --launch <emulator-id>  # Launch emulator
+flutter pub get          # Install dependencies
+
+# Database (Backend)
+npx prisma generate      # Generate Prisma client
+npx prisma migrate dev   # Create migration
+npx prisma db push       # Push schema changes
+npx prisma studio        # Open Prisma Studio
+
+# Verification
+curl http://localhost:3000/health  # Check backend health
+netstat -ano | findstr :3000       # Verify backend port is listening
+```
+
+## Server Management & Development Workflow
+
+### 1. Frontend Server Restart Requirement
+
+**IMPORTANT:** The Flutter frontend server must be **restarted every time** frontend code is modified.
+
+- Flutter does not have hot reload for all code changes (especially state management, API service changes, navigation changes)
+- After making changes to the frontend codebase, **always restart the Flutter app**
+- Use `flutter run -d <device-id>` to restart
+- The agent should proactively restart the frontend server after making frontend code changes
+
+**When to restart:**
+- After modifying API service methods
+- After changing Provider/state management code
+- After modifying navigation/routing
+- After changing core app configuration
+- When hot reload doesn't work or app behaves unexpectedly
+
+### 2. Server Startup & Verification
+
+**ALWAYS wait for servers to start completely before declaring them ready:**
+
+1. **Backend Server:**
+   - Wait for "🚀 Tutoring App API server running on port 3000" message
+   - Verify health endpoint responds: `http://localhost:3000/health`
+   - Check that server is listening on port 3000: `netstat -ano | findstr :3000`
+   - Ensure no startup errors in console
+
+2. **Frontend Server (Flutter):**
+   - Wait for build completion (look for "Flutter run key commands" or similar)
+   - Wait for app to launch on emulator/device
+   - Verify app appears and is functional on the target device
+   - Check for any build errors or runtime exceptions
+   - Ensure Flutter connects to backend successfully
+
+3. **Verification Steps:**
+   - Test health endpoint with `curl http://localhost:3000/health`
+   - Verify backend logs show successful startup
+   - Verify Flutter app launches without errors
+   - Test a simple API call from Flutter app (e.g., login or health check)
+   - **Never mark servers as "ready" if there are errors or the app hasn't fully launched**
+
+**Error Handling:**
+- If servers fail to start, diagnose and fix issues before proceeding
+- Check logs for specific error messages
+- Verify environment variables are set correctly
+- Ensure ports are not already in use
+- Check database connectivity for backend
+
+---
+
+**Remember:** When adding new features, follow the established patterns. Maintain consistency with existing code structure, naming conventions, and response formats. Always test thoroughly before marking as complete.
+

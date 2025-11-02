@@ -1,0 +1,73 @@
+{
+  "name": "tutoring-app-backend",
+  "version": "1.0.0",
+  "description": "Backend API for 1-v-1 Tutoring App",
+  "main": "src/server-fastify.js",
+  "scripts": {
+    "start": "node src/server-fastify.js",
+    "dev": "nodemon src/server-fastify.js",
+    "test": "jest",
+    "test:all": "node scripts/test-runner.js all",
+    "test:unit": "node scripts/test-runner.js unit",
+    "test:integration": "node scripts/test-runner.js integration",
+    "test:e2e": "node scripts/test-runner.js e2e",
+    "test:api": "node scripts/test-runner.js api",
+    "test:performance": "node scripts/test-runner.js performance",
+    "test:watch": "node scripts/test-runner.js watch",
+    "test:coverage": "node scripts/test-runner.js coverage",
+    "test:specific": "node scripts/test-runner.js specific",
+    "test:db:setup": "node scripts/test-db.js setup",
+    "test:db:teardown": "node scripts/test-db.js teardown",
+    "test:db:reset": "node scripts/test-db.js reset",
+    "migrate": "node src/utils/migrate.js",
+    "migrate:questions": "node scripts/migrate-questions.js",
+    "prisma:generate": "npx prisma generate",
+    "prisma:push": "npx prisma db push",
+    "prisma:migrate": "npx prisma migrate dev",
+    "prisma:studio": "npx prisma studio",
+    "setup:supabase": "node setup-supabase.js",
+    "test:connection": "node test-connection.js",
+    "db:reset": "npx prisma migrate reset",
+    "db:deploy": "npx prisma migrate deploy"
+  },
+  "keywords": [
+    "tutoring",
+    "education",
+    "api",
+    "nodejs",
+    "fastify"
+  ],
+  "author": "Tutoring App Team",
+  "license": "MIT",
+  "dependencies": {
+    "@fastify/compress": "^8.1.0",
+    "@fastify/cors": "^11.1.0",
+    "@fastify/helmet": "^13.0.2",
+    "@fastify/multipart": "^9.2.1",
+    "@fastify/rate-limit": "^10.3.0",
+    "@prisma/client": "^6.17.1",
+    "@supabase/supabase-js": "^2.75.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.3.1",
+    "fastify": "^5.6.1",
+    "helmet": "^7.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.4",
+    "nodemailer": "^6.9.4",
+    "pg": "^8.11.3",
+    "prisma": "^6.17.1",
+    "razorpay": "^2.9.2",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "axios": "^1.12.2",
+    "jest": "^29.6.2",
+    "nodemon": "^3.0.1",
+    "sqlite3": "^5.1.7",
+    "supertest": "^6.3.3"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

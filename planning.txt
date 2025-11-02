@@ -1,0 +1,181 @@
+Phase 1: Core home features
+Create new screen structure
+Implement home screen with sections
+Add backend endpoints for classes
+Add backend endpoints for payments
+Add backend endpoints for analytics
+
+Phase 2: Explore and matching
+Student matching algorithm
+Explore UI
+Like/ping flow
+Backend matching endpoints
+
+Phase 3: Messages
+socket.io websocket integration
+flutter Chat UI
+Message persistence
+Clear functionality
+
+Phase 4: Notifications 
+Notification service
+Push configuration (Firebase)
+Badge counts
+Alert styles
+
+Phase 5: Profile and polish 
+Update password
+Payment preferences
+Bio editing
+Profile updates
+
+Tutor & students management componenet - tutor side
+
+1. Student roster and profiles
+Core features:
+Student list view (tutor’s students)
+Filters: active/inactive, subject, grade level
+Search by name
+Quick stats: classes taken, assignments completed, performance
+Individual student profile
+Personal info, subjects enrolled, learning goals
+Performance dashboard
+Attendance
+Timeline (classes, assignments, assessments)
+
+2. Assignment management system
+New database models:
+Assignment (created by tutor)
+Title, description, subject, topic
+Due date/time, max points, instructions
+Attachment support (PDFs, images)
+Assignment type (homework, project, quiz)
+StudentAssignment (assignments given to students)
+Links Assignment → Student
+Assigned date, due date, submission date
+Status (assigned, in-progress, submitted, graded, late)
+Grade, feedback, attachments
+AssignmentSubmission (student work)
+Submitted content/text
+File attachments
+Submitted at timestamp
+Revision support
+Features:
+Create assignments
+Bulk assign to multiple students
+Assign per subject/topic
+Track submissions and deadlines
+Grade assignments with rubric/feedback
+Late submission handling
+Assignment templates/library
+
+3. Calendar and scheduling
+Enhancements to existing Class model:
+Calendar view
+Month/Week/Day views
+Color coding by student/subject
+Drag-and-drop rescheduling
+Time slot management
+Recurring availability (e.g., Mon/Wed/Fri 3–5 PM)
+One-time blocks
+Buffer time
+Auto-conflict detection
+Scheduling features
+Quick schedule from student profile
+Recurring classes (weekly pattern)
+Reschedule/cancel with notifications
+Booking conflicts (guardian/student)
+Class series/templates
+
+4. Student assessments and progress
+New features:
+Custom assessments
+Create assessments from question bank
+Assign to specific students
+Set time limits, passing score
+Auto-grade option
+Student performance tracking
+Progress over time (charts)
+Subject breakdown
+Strengths/weaknesses
+Comparison across students (anonymized)
+Assessment history
+Past results
+Score trends
+Detailed analytics
+
+5. Attendance and engagement
+New features:
+Class attendance tracking
+Mark present/absent/late
+Attendance history
+Patterns and alerts
+Engagement metrics
+Class participation
+Assignment completion rate
+Message response time
+Overall engagement score
+
+6. Content and resource management
+New database models:
+StudyMaterial
+Title, description, subject, topic
+File attachments (PDFs, videos, images)
+Visibility (public/private per student)
+Tags/categories
+StudentNote
+Private notes per student
+Tags (behavior, progress, concerns)
+Attachments
+Timeline view
+Features:
+Share study materials with students
+Organize by subject/topic
+Quick access library
+Private notes per student
+
+7. Communication and announcements
+Enhancements:
+Group announcements
+Broadcast to all students
+Filter by subject/grade
+Rich text formatting
+Attachments
+Class-specific discussions
+Thread per class session
+Post-class Q&A
+Resource sharing in threads
+
+8. Reports and analytics dashboard
+Features:
+Student performance reports
+Overall progress
+Subject-specific breakdown
+Improvement areas
+Tutor productivity
+Classes conducted, hours taught
+Assignments created/graded
+Revenue by student/subject
+Export options
+PDF reports
+CSV for external analysis
+Shareable progress reports
+
+9. Bulk operations
+Features:
+Bulk assign assignments
+Bulk schedule classes
+Bulk send messages/announcements
+Bulk grade submissions
+Export student data
+
+10. Student grouping and organization
+New features:
+Groups/cohorts
+Create groups (e.g., "Grade 10 Math")
+Assign materials/assignments to groups
+Group-based messaging
+Tags/labels
+Custom tags per student
+Filter by tags
+Quick identification

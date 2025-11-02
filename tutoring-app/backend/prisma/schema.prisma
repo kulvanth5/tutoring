@@ -1,0 +1,429 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id              String         @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  email           String         @unique @db.VarChar(255)
+  passwordHash    String         @map("password_hash") @db.VarChar(255)
+  role            String         @db.VarChar(20)
+  firstName       String         @map("first_name") @db.VarChar(100)
+  lastName        String         @map("last_name") @db.VarChar(100)
+  phone           String?        @db.VarChar(20)
+  profileImageUrl String?        @map("profile_image_url")
+  isVerified      Boolean?       @default(false) @map("is_verified")
+  isActive        Boolean?       @default(true) @map("is_active")
+  createdAt       DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  guardian        Guardian[]
+  notifications   Notification[]
+  student         Student[]
+  tutor           Tutor[]
+
+  @@index([email], map: "idx_users_email")
+  @@index([isActive], map: "idx_users_is_active")
+  @@index([role], map: "idx_users_role")
+  @@map("users")
+}
+
+model Tutor {
+  id                   String              @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  userId               String?             @map("user_id") @db.Uuid
+  qualifications       String[]
+  subjects             String[]
+  hourlyRate           Decimal             @map("hourly_rate") @db.Decimal(10, 2)
+  experienceYears      Int?                @default(0) @map("experience_years")
+  bio                  String?
+  availabilitySchedule Json?               @map("availability_schedule")
+  rating               Decimal?            @default(0.00) @db.Decimal(3, 2)
+  totalClasses         Int?                @default(0) @map("total_classes")
+  createdAt            DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  assessmentSessions   AssessmentSession[]
+  classes              Class[]
+  conversations        Conversation[]
+  feedbacks            Feedback[]
+  payments             Payment[]
+  tutorAssessments     TutorAssessment[]
+  tutorAvailability    TutorAvailability[]
+  tutorOnboarding      TutorOnboarding?
+  user                 User?               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([subjects], map: "idx_tutors_subjects", type: Gin)
+  @@index([userId], map: "idx_tutors_user_id")
+  @@map("tutors")
+}
+
+model Student {
+  id                String         @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  userId            String?        @map("user_id") @db.Uuid
+  gradeLevel        String?        @map("grade_level") @db.VarChar(50)
+  subjectsNeeded    String[]       @map("subjects_needed")
+  learningGoals     String?        @map("learning_goals")
+  preferredSchedule Json?          @map("preferred_schedule")
+  guardianId        String?        @map("guardian_id") @db.Uuid
+  createdAt         DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime?      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  classes           Class[]
+  conversations     Conversation[]
+  feedbacks         Feedback[]
+  payments          Payment[]
+  guardian          Guardian?      @relation(fields: [guardianId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_students_guardian")
+  user              User?          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([guardianId], map: "idx_students_guardian_id")
+  @@index([userId], map: "idx_students_user_id")
+  @@map("students")
+}
+
+model Guardian {
+  id               String     @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  userId           String?    @map("user_id") @db.Uuid
+  relationship     String     @db.VarChar(50)
+  emergencyContact String?    @map("emergency_contact") @db.VarChar(20)
+  createdAt        DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  classes          Class[]
+  feedbacks        Feedback[]
+  user             User?      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  payments         Payment[]
+  students         Student[]
+
+  @@index([userId], map: "idx_guardians_user_id")
+  @@map("guardians")
+}
+
+model Class {
+  id              String     @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  tutorId         String?    @map("tutor_id") @db.Uuid
+  studentId       String?    @map("student_id") @db.Uuid
+  guardianId      String?    @map("guardian_id") @db.Uuid
+  subject         String     @db.VarChar(100)
+  scheduledAt     DateTime   @map("scheduled_at") @db.Timestamp(6)
+  durationMinutes Int        @map("duration_minutes")
+  status          String?    @default("scheduled") @db.VarChar(20)
+  meetingLink     String?    @map("meeting_link")
+  classNotes      String?    @map("class_notes")
+  rating          Decimal?   @db.Decimal(3, 2)
+  feedback        String?
+  createdAt       DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  guardian        Guardian?  @relation(fields: [guardianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  student         Student?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tutor           Tutor?     @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  feedbacks       Feedback[]
+  payments        Payment[]
+
+  @@index([guardianId], map: "idx_classes_guardian_id")
+  @@index([scheduledAt], map: "idx_classes_scheduled_at")
+  @@index([status], map: "idx_classes_status")
+  @@index([studentId], map: "idx_classes_student_id")
+  @@index([tutorId], map: "idx_classes_tutor_id")
+  @@map("classes")
+}
+
+model Payment {
+  id                String    @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  classId           String?   @map("class_id") @db.Uuid
+  tutorId           String?   @map("tutor_id") @db.Uuid
+  studentId         String?   @map("student_id") @db.Uuid
+  guardianId        String?   @map("guardian_id") @db.Uuid
+  amount            Decimal   @db.Decimal(10, 2)
+  currency          String?   @default("INR") @db.VarChar(3)
+  status            String?   @default("pending") @db.VarChar(20)
+  paymentMethod     String?   @default("razorpay") @map("payment_method") @db.VarChar(50)
+  razorpayPaymentId String?   @map("razorpay_payment_id") @db.VarChar(255)
+  razorpayOrderId   String?   @map("razorpay_order_id") @db.VarChar(255)
+  razorpaySignature String?   @map("razorpay_signature")
+  refundAmount      Decimal?  @map("refund_amount") @db.Decimal(10, 2)
+  refundReason      String?   @map("refund_reason")
+  paymentNotes      String?   @map("payment_notes")
+  createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  class             Class?    @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  guardian          Guardian? @relation(fields: [guardianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  student           Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tutor             Tutor?    @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([classId], map: "idx_payments_class_id")
+  @@index([guardianId], map: "idx_payments_guardian_id")
+  @@index([status], map: "idx_payments_status")
+  @@index([studentId], map: "idx_payments_student_id")
+  @@index([tutorId], map: "idx_payments_tutor_id")
+  @@map("payments")
+}
+
+model Feedback {
+  id           String    @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  classId      String?   @map("class_id") @db.Uuid
+  tutorId      String?   @map("tutor_id") @db.Uuid
+  studentId    String?   @map("student_id") @db.Uuid
+  guardianId   String?   @map("guardian_id") @db.Uuid
+  rating       Int
+  feedbackText String?   @map("feedback_text")
+  feedbackType String?   @default("general") @map("feedback_type") @db.VarChar(20)
+  isAnonymous  Boolean?  @default(false) @map("is_anonymous")
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  class        Class?    @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  guardian     Guardian? @relation(fields: [guardianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  student      Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tutor        Tutor?    @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([classId], map: "idx_feedbacks_class_id")
+  @@index([rating], map: "idx_feedbacks_rating")
+  @@index([studentId], map: "idx_feedbacks_student_id")
+  @@index([tutorId], map: "idx_feedbacks_tutor_id")
+  @@map("feedbacks")
+}
+
+model Notification {
+  id          String    @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  title       String    @db.VarChar(200)
+  message     String
+  type        String?   @default("general") @db.VarChar(20)
+  relatedId   String?   @map("related_id") @db.Uuid
+  relatedType String?   @map("related_type") @db.VarChar(50)
+  isRead      Boolean?  @default(false) @map("is_read")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([isRead], map: "idx_notifications_is_read")
+  @@index([type], map: "idx_notifications_type")
+  @@index([userId], map: "idx_notifications_user_id")
+  @@map("notifications")
+}
+
+model TutorAvailability {
+  id          String    @id @default(dbgenerated("extensions.uuid_generate_v4()")) @db.Uuid
+  tutorId     String?   @map("tutor_id") @db.Uuid
+  dayOfWeek   Int       @map("day_of_week")
+  startTime   DateTime  @map("start_time") @db.Time(6)
+  endTime     DateTime  @map("end_time") @db.Time(6)
+  isAvailable Boolean?  @default(true) @map("is_available")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  tutor       Tutor?    @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tutorId], map: "idx_tutor_availability_tutor_id")
+  @@map("tutor_availability")
+}
+
+model Question {
+  id            String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  classNumber   Int                @map("class_number")
+  subject       String
+  topic         String?
+  questionText  String             @map("question_text")
+  options       Json
+  correctAnswer String             @map("correct_answer")
+  difficulty    QuestionDifficulty @default(MEDIUM)
+  explanation   String?
+  tags          String[]           @default([])
+  isActive      Boolean            @default(true) @map("is_active")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@index([classNumber, subject])
+  @@index([classNumber, subject, topic])
+  @@index([difficulty])
+  @@map("questions")
+}
+
+model AssessmentSession {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tutorId        String           @map("tutor_id") @db.Uuid
+  classNumbers   Int[]            @map("class_numbers")
+  subjects       String[]
+  totalQuestions Int              @map("total_questions")
+  correctAnswers Int              @map("correct_answers")
+  score          Decimal          @db.Decimal(5, 2)
+  status         AssessmentStatus @default(IN_PROGRESS)
+  startedAt      DateTime         @map("started_at") @db.Timestamp(6)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamp(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  tutor          Tutor            @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([tutorId, status])
+  @@map("assessment_sessions")
+}
+
+model TutorAssessment {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tutorId        String         @map("tutor_id") @db.Uuid
+  questionId     String         @map("question_id") @db.Uuid
+  selectedAnswer String?        @map("selected_answer") @db.VarChar(10)
+  timeSpent      Int?           @map("time_spent")
+  assessmentType AssessmentType @default(ONBOARDING) @map("assessment_type")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  isCorrect      Boolean?
+  tutor          Tutor          @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([tutorId, assessmentType])
+  @@map("tutor_assessments")
+}
+
+model TutorOnboarding {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tutorId            String   @unique(map: "tutor_onboarding_tutor_id_unique") @map("tutor_id") @db.Uuid
+  onboardingStatus   String   @default("PENDING") @map("onboarding_status") @db.VarChar(20)
+  assessmentScore    Decimal? @map("assessment_score") @db.Decimal(5, 2)
+  assessmentAttempts Int      @default(0) @map("assessment_attempts")
+  languages          String[] @default([])
+  currentOccupation  String?  @map("current_occupation") @db.VarChar(100)
+  payoutPreference   String   @default("WEEKLY") @map("payout_preference") @db.VarChar(20)
+  isProfileComplete  Boolean  @default(false) @map("is_profile_complete")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  tutor              Tutor    @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingStatus], map: "idx_tutor_onboarding_status")
+  @@index([tutorId], map: "idx_tutor_onboarding_tutor_id")
+  @@map("tutor_onboarding")
+}
+
+model OtpVerification {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneNumber String   @map("phone_number") @db.VarChar(15)
+  otpCode     String   @map("otp_code") @db.VarChar(6)
+  purpose     String   @default("TUTOR_REGISTRATION") @db.VarChar(30)
+  isUsed      Boolean  @default(false) @map("is_used")
+  expiresAt   DateTime @map("expires_at") @db.Timestamp(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([phoneNumber, purpose], map: "idx_otp_verifications_phone_purpose")
+  @@map("otp_verifications")
+}
+
+enum UserRole {
+  TUTOR
+  STUDENT
+  GUARDIAN
+  ADMIN
+}
+
+enum ClassStatus {
+  SCHEDULED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum FeedbackType {
+  GENERAL
+  TUTOR
+  CLASS
+  PLATFORM
+}
+
+enum NotificationType {
+  GENERAL
+  CLASS
+  PAYMENT
+  SYSTEM
+  REMINDER
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum AssessmentType {
+  ONBOARDING
+  PRACTICE
+  EVALUATION
+  CERTIFICATION
+}
+
+enum AssessmentStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum TutorOnboardingStatus {
+  PENDING
+  PHONE_VERIFIED
+  SUBJECTS_SELECTED
+  ASSESSMENT_PENDING
+  ASSESSMENT_COMPLETED
+  PROFILE_INCOMPLETE
+  PROFILE_COMPLETE
+  APPROVED
+  REJECTED
+}
+
+enum PayoutPreference {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum OtpPurpose {
+  TUTOR_REGISTRATION
+  STUDENT_REGISTRATION
+  PASSWORD_RESET
+  PHONE_UPDATE
+}
+
+model Conversation {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tutorId       String    @map("tutor_id") @db.Uuid
+  studentId     String    @map("student_id") @db.Uuid
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamp(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  messages      Message[]
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tutor         Tutor     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@unique([tutorId, studentId], map: "idx_conversations_tutor_student_unique")
+  @@index([tutorId], map: "idx_conversations_tutor_id")
+  @@index([studentId], map: "idx_conversations_student_id")
+  @@index([lastMessageAt], map: "idx_conversations_last_message_at")
+  @@map("conversations")
+}
+
+model Message {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String      @map("conversation_id") @db.Uuid
+  senderId       String      @map("sender_id") @db.Uuid
+  senderRole     String      @map("sender_role") @db.VarChar(20)
+  content        String      @db.Text
+  messageType    MessageType @default(TEXT) @map("message_type")
+  isRead         Boolean     @default(false) @map("is_read")
+  readAt         DateTime?   @map("read_at") @db.Timestamp(6)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId], map: "idx_messages_conversation_id")
+  @@index([senderId], map: "idx_messages_sender_id")
+  @@index([createdAt], map: "idx_messages_created_at")
+  @@index([isRead], map: "idx_messages_is_read")
+  @@map("messages")
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
